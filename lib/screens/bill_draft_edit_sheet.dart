@@ -75,11 +75,13 @@ class _DraftEditSheetState extends State<_DraftEditSheet> {
   }
 
   Future<void> _pickDate() async {
+    final now = DateTime.now();
+    final initial = _date ?? now;
     final picked = await showDatePicker(
       context: context,
-      initialDate: _date ?? DateTime.now(),
+      initialDate: initial.isAfter(now) ? now : initial,
       firstDate: DateTime(2000),
-      lastDate: DateTime.now().add(const Duration(days: 1)),
+      lastDate: now,
     );
     if (picked != null) {
       setState(() {

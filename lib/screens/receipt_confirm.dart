@@ -78,11 +78,13 @@ void showReceiptConfirmSheet({
             const SizedBox(height: 6),
             InkWell(
               onTap: () async {
+                final now = DateTime.now();
+                final initial = date ?? now;
                 final picked = await showDatePicker(
                   context: context,
-                  initialDate: date ?? DateTime.now(),
+                  initialDate: initial.isAfter(now) ? now : initial,
                   firstDate: DateTime(2000),
-                  lastDate: DateTime.now().add(const Duration(days: 1)),
+                  lastDate: now,
                 );
                 if (picked != null) setSheetState(() => date = picked);
               },

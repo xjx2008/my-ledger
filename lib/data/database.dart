@@ -357,6 +357,36 @@ class AppDatabase {
     }).toList();
   }
 
+  Future<List<PaymentTotal>> getPaymentTotals({
+    required String type,
+    DateTime? from,
+    DateTime? to,
+  }) async {
+    final db = await database;
+    final clauses = <String>['type = ?'];
+    final args = <Object?>[type];
+    if (from != null) {
+      clauses.add('date >= ?');
+      args.add(from.toIso8601String());
+    }
+    if (to != null) {
+      clauses.add('date <= ?');
+      args.add(to.toIso8601String());
+    }
+    final rows = await db.rawQuery(
+      'SELECT payment, SUM(amount_cents) AS total FROM records '
+      'WHERE ${clauses.join(' AND ')} '
+      'GROUP BY payment ORDER BY total DESC',
+      args,
+    );
+    return rows
+        .map((row) => PaymentTotal(
+              payment: (row['payment'] ?? 'other').toString(),
+              totalCents: (row['total'] as int?) ?? 0,
+            ))
+        .toList();
+  }
+
   Future<Map<DateTime, int>> getDailyTotals({
     required String type,
     DateTime? from,

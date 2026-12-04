@@ -4,9 +4,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/app_state.dart';
 import '../data/database.dart';
 import '../data/models.dart';
+import '../data/presets.dart';
 import '../theme/app_theme.dart';
 import '../widgets/charts.dart';
 import '../widgets/formatters.dart';
+import '../widgets/payment_badge.dart';
 import 'category_detail_screen.dart';
 import 'record_edit_sheet.dart';
 
@@ -27,6 +29,7 @@ class _StatsScreenState extends State<StatsScreen> {
   DateTime _customTo = DateTime.now();
   int _thresholdCents = 50000; // 默认 500 元
   bool _showIncomeCategories = false;
+  bool _showIncomePayments = false;
   bool _highByCategory = false;
   late Future<_StatsData> _future;
 
@@ -304,6 +307,8 @@ class _StatsScreenState extends State<StatsScreen> {
                         const SizedBox(height: 12),
                         _categoryCard(t, data),
                         const SizedBox(height: 12),
+                        _paymentCard(t, data),
+                        const SizedBox(height: 12),
                         _highValueCard(t, data),
                       ],
                     );
@@ -401,6 +406,81 @@ class _StatsScreenState extends State<StatsScreen> {
                 );
               }).toList(),
             ),
+        ],
+      ),
+    );
+  }
+
+  /// 支付方式统计：微信/支付宝/银行卡/现金/其他 各花了多少
+  Widget _paymentCard(ThemePreset t, _StatsData data) {
+    final isIncome = _showIncomePayments;
+    final totals = isIncome ? data.incomePayments : data.expensePayments;
+    final sum = isIncome ? data.summary.incomeCents : data.summary.expenseCents;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: t.card, borderRadius: BorderRadius.circular(t.radius)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text('支付方式', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: t.text)),
+              const Spacer(),
+              _miniToggle(t, '支出', !isIncome, () => setState(() => _showIncomePayments = false)),
+              const SizedBox(width: 6),
+              _miniToggle(t, '收入', isIncome, () => setState(() => _showIncomePayments = true)),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (totals.isEmpty)
+            Text('这个时间段没有${isIncome ? '收入' : '支出'}记录',
+                style: TextStyle(fontSize: 12, color: t.subText))
+          else
+            ...totals.map((p) => _paymentRow(t, p, sum)),
+        ],
+      ),
+    );
+  }
+
+  Widget _paymentRow(ThemePreset t, PaymentTotal total, int sum) {
+    final method = paymentById(total.payment);
+    final percent = sum <= 0 ? 0.0 : (total.totalCents / sum).clamp(0.0, 1.0).toDouble();
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              PaymentBadge(paymentId: total.payment),
+              const SizedBox(width: 8),
+              Text(method.name, style: TextStyle(fontSize: 12, color: t.text)),
+              const Spacer(),
+              Text(formatMoney(total.totalCents),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: t.text)),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 38,
+                child: Text(
+                  '${(percent * 100).round()}%',
+                  textAlign: TextAlign.right,
+                  style: TextStyle(fontSize: 11, color: t.subText),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 5),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: LinearProgressIndicator(
+              value: percent,
+              minHeight: 4,
+              backgroundColor: t.background,
+              valueColor: AlwaysStoppedAnimation<Color>(
+                Color(method.colorValue).withOpacity(0.75),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -522,6 +602,8 @@ class _StatsScreenState extends State<StatsScreen> {
     final summary = await db.getSummary(from: _from, to: _to);
     final expenseTotals = await db.getCategoryTotals(type: 'expense', from: _from, to: _to);
     final incomeTotals = await db.getCategoryTotals(type: 'income', from: _from, to: _to);
+    final expensePayments = await db.getPaymentTotals(type: 'expense', from: _from, to: _to);
+    final incomePayments = await db.getPaymentTotals(type: 'income', from: _from, to: _to);
     final expenseDaily = await db.getDailyTotals(type: 'expense', from: _from, to: _to);
     final incomeDaily = await db.getDailyTotals(type: 'income', from: _from, to: _to);
     final highValueRecords = await db.getRecords(
@@ -535,6 +617,8 @@ class _StatsScreenState extends State<StatsScreen> {
       summary: summary,
       expenseTotals: expenseTotals,
       incomeTotals: incomeTotals,
+      expensePayments: expensePayments,
+      incomePayments: incomePayments,
       expenseDaily: expenseDaily,
       incomeDaily: incomeDaily,
       highValueRecords: highValueRecords,
@@ -546,6 +630,8 @@ class _StatsData {
   final Summary summary;
   final List<CategoryTotal> expenseTotals;
   final List<CategoryTotal> incomeTotals;
+  final List<PaymentTotal> expensePayments;
+  final List<PaymentTotal> incomePayments;
   final Map<DateTime, int> expenseDaily;
   final Map<DateTime, int> incomeDaily;
   final List<RecordItem> highValueRecords;
@@ -554,6 +640,8 @@ class _StatsData {
     required this.summary,
     required this.expenseTotals,
     required this.incomeTotals,
+    required this.expensePayments,
+    required this.incomePayments,
     required this.expenseDaily,
     required this.incomeDaily,
     required this.highValueRecords,

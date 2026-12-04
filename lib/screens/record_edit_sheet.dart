@@ -73,11 +73,12 @@ class _RecordEditSheetState extends State<_RecordEditSheet> {
   }
 
   Future<void> _pickDate() async {
+    final now = DateTime.now();
     final picked = await showDatePicker(
       context: context,
-      initialDate: _date,
+      initialDate: _date.isAfter(now) ? now : _date,
       firstDate: DateTime(2000),
-      lastDate: DateTime.now().add(const Duration(days: 1)),
+      lastDate: now,
     );
     if (picked != null) {
       setState(() {

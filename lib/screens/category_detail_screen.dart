@@ -36,8 +36,15 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
   @override
   void initState() {
     super.initState();
+    final now = DateTime.now();
     _from = startOfDay(widget.initialFrom);
     _to = endOfDay(widget.initialTo);
+    // 统计页的"本月/本年"会把区间末尾落在未来，选择器不允许未来，这里先收口到今天
+    if (_to.isAfter(now)) _to = endOfDay(now);
+    if (_from.isAfter(_to)) {
+      _from = startOfDay(DateTime(now.year, now.month, 1));
+      _to = endOfDay(now);
+    }
     _load();
   }
 
@@ -62,7 +69,7 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
     final range = await showDateRangePicker(
       context: context,
       firstDate: DateTime(2000),
-      lastDate: DateTime.now().add(const Duration(days: 1)),
+      lastDate: DateTime.now(),
       initialDateRange: DateTimeRange(start: _from, end: _to),
       helpText: '选择统计区间',
       saveText: '确定',

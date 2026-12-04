@@ -139,3 +139,10 @@ class CategoryTotal {
 
   const CategoryTotal({required this.category, required this.totalCents});
 }
+
+class PaymentTotal {
+  final String payment;
+  final int totalCents;
+
+  const PaymentTotal({required this.payment, required this.totalCents});
+}
